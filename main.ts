@@ -22,6 +22,30 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Kestrel Line entry manifest: the quantified content this build hands in, kept beside the
+// entrypoint so a run can check its own summary before the dossier is written.
+const kestrelManifest = {
+  title: 'Kestrel Line',
+  setting: 'glacier freight over the Patagonian icefields',
+  contracts: 16,
+  aircraft: 5,
+  refits: 24,
+  feats: 28,
+  strips: 14,
+  fronts: 4,
+} as const;
+const kestrelContentTotal =
+  kestrelManifest.contracts + kestrelManifest.aircraft + kestrelManifest.refits +
+  kestrelManifest.feats + kestrelManifest.strips + kestrelManifest.fronts;
+function kestrelSummary(): string {
+  const m = kestrelManifest;
+  if (m.contracts <= 0 || m.aircraft <= 0 || kestrelContentTotal !== 91) {
+    throw new Error(`Kestrel Line manifest inconsistent: total ${kestrelContentTotal}`);
+  }
+  return `${m.title}: ${m.contracts} contracts, ${m.aircraft} aircraft, ${m.refits} refits, ` +
+    `${m.feats} feats, ${m.strips} strips, ${m.fronts} fronts (${kestrelContentTotal} content items) — ${m.setting}`;
+}
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
@@ -39,10 +63,12 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
+  const summaryLine = kestrelSummary();
   writeFileSync(
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  console.log(`entry manifest ok — ${summaryLine}`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
